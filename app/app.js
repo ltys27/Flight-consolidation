@@ -5,7 +5,7 @@
 'use strict';
 
 const KEY = 'cup-debrief-v1';
-const APP_VERSION = '26';
+const APP_VERSION = '27';
 const BASE = 'SIN';
 const TYPES = { A: 'habit', B: 'trigger', C: 'knowledge', D: 'briefing' };
 const PHASES = ['general', 'preflight', 'prelims', 'cockpit-prep', 'box-setup', 'briefing', 'cc-briefing', 'fuel',
@@ -536,7 +536,7 @@ function vDebrief(id, stepStr) {
     const inList = new Set(list.map(x => x.item.id));
     const newLogs = sec.logs.filter(l => !(l.itemId && inList.has(l.itemId)));
     const line = l => `<li class="newlog" data-log="${l.id}"><div class="row between"><div class="grow"><div class="t ${catOf(l) === 'missed' ? '' : 'is-note'}">${esc(l.text)}</div><div class="meta">${catOf(l) === 'missed' && l.phase && l.phase !== 'general' ? `<span>${esc(PHASE_LABEL[l.phase] || l.phase)}</span>` : ''}${l.itemId && S.items[l.itemId] && !(S.items[l.itemId].createdSectorId === sec.id || (!S.items[l.itemId].createdSectorId && S.items[l.itemId].createdSector === sec.number)) ? `<span>↩ repeat of ${esc(S.items[l.itemId].title)}</span>` : ''}</div></div>${catOf(l) === 'missed' ? '<span class="tick miss">✕</span>' : ''}</div></li>`;
-    const input = cat => `<li class="addline"><form data-cat="${cat}"><input placeholder="${cat === 'missed' ? 'Something new you missed…' : cat === 'technique' ? 'Technique to improve…' : cat === 'knowledge' ? 'Something new you learned…' : cat === 'instructor' ? `What ${esc(sec.instructor || 'the instructor')} wants…` : `Something specific to ${esc(dest(sec))}…`}" autocomplete="off" enterkeyhint="done">${cat === 'missed' ? `<select name="phase" title="phase">${PHASE_ORDER.map(p => `<option value="${p}" ${p === (sec._ph || 'general') ? 'selected' : ''}>${p === 'general' ? 'phase…' : PHASE_LABEL[p]}</option>`).join('')}</select>` : ''}</form><div class="sug"></div></li>`;
+    const input = cat => `<li class="addline"><form data-cat="${cat}"><input placeholder="${cat === 'missed' ? 'Something new you missed…' : cat === 'technique' ? 'Technique to improve…' : cat === 'knowledge' ? 'Something new you learned…' : cat === 'instructor' ? `What ${esc(sec.instructor || 'the instructor')} wants…` : `Something specific to ${esc(dest(sec))}…`}" autocomplete="off" enterkeyhint="done">${cat === 'missed' ? `<select name="phase" title="phase">${PHASE_ORDER.map(p => `<option value="${p}" ${p === (sec._ph || 'general') ? 'selected' : ''}>${p === 'general' ? 'phase…' : PHASE_LABEL[p]}</option>`).join('')}</select>` : ''}<button type="submit" class="addbtn" aria-label="add">Add</button></form><div class="sug"></div></li>`;
     const byCat = cat => newLogs.filter(l => catOf(l) === cat);
     view.innerHTML = head() + h`
       <h1 class="m0">${sec.number}. ${esc(sec.route)} <span class="muted">${fmtDate(sec.date)}</span></h1>
@@ -556,8 +556,9 @@ function vDebrief(id, stepStr) {
       if (f.phase) f.phase.onchange = () => { sec._ph = f.phase.value; };
       inp.oninput = () => {
         linked = null; const q = inp.value.trim().toLowerCase(); if (q.length < 3 || cat !== 'missed') { sug.innerHTML = ''; return; }
-        const words = q.split(/\s+/).filter(w => w.length > 2);
-        const hits = Object.values(S.items).map(i => ({ i, n: words.filter(w => i.title.toLowerCase().includes(w)).length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 2);
+        const words = q.split(/\s+/).filter(w => w.length > 2); if (!words.length) { sug.innerHTML = ''; return; }
+        const tokens = i => new Set(i.title.toLowerCase().split(/[^a-z0-9]+/));
+        const hits = Object.values(S.items).map(i => { const tk = tokens(i); return { i, n: words.filter(w => tk.has(w)).length }; }).filter(x => x.n > 0 && x.n >= Math.ceil(words.length / 2)).sort((a, b) => b.n - a.n).slice(0, 2);
         sug.innerHTML = hits.length ? `<div class="suggest">${hits.map(x => `<button type="button" data-id="${x.i.id}">↩ ${inList.has(x.i.id) ? 'Already on the list' : 'Graduated earlier'}: <b>${esc(x.i.title)}</b> — ${inList.has(x.i.id) ? 'mark it missed' : 'put it back as missed'}</button>`).join('')}</div>` : '';
         sug.querySelectorAll('button').forEach(b => b.onclick = () => { linked = b.dataset.id; sug.innerHTML = `<div class="linked">↩ Counts as <b>${esc(S.items[linked].title)}</b><button type="button" class="x">×</button></div>`; sug.querySelector('.x').onclick = () => { linked = null; sug.innerHTML = ''; }; });
       };

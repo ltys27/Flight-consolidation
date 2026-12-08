@@ -227,3 +227,6 @@ li.chk.MISS .t { color: var(--miss); } li.chk.HIT .t { color: var(--ink-2); }
 .editline textarea { min-height: 64px; } .editline select { flex: 1; min-height: 40px; font-size: 14px; }
 
 li.chk .seg2.one { grid-template-columns: 1fr; }
+
+li.addline .addbtn { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; }
+li.addline select { max-width: 34%; }
