@@ -225,3 +225,5 @@ li.chk.MISS .t { color: var(--miss); } li.chk.HIT .t { color: var(--ink-2); }
 .swipe-acts button { width: 72px; border: 0; color: #fff; font: inherit; font-size: 13px; font-weight: 700; background: var(--ink-3); }
 .swipe-acts .edit { background: var(--accent); } .swipe-acts .del { background: var(--miss); } .swipe-acts .ok { background: var(--hit); } .swipe-acts .warn { background: #b45309; }
 .editline textarea { min-height: 64px; } .editline select { flex: 1; min-height: 40px; font-size: 14px; }
+
+li.chk .seg2.one { grid-template-columns: 1fr; }

@@ -5,7 +5,7 @@
 'use strict';
 
 const KEY = 'cup-debrief-v1';
-const APP_VERSION = '25';
+const APP_VERSION = '26';
 const BASE = 'SIN';
 const TYPES = { A: 'habit', B: 'trigger', C: 'knowledge', D: 'briefing' };
 const PHASES = ['general', 'preflight', 'prelims', 'cockpit-prep', 'box-setup', 'briefing', 'cc-briefing', 'fuel',
@@ -506,14 +506,20 @@ function vDebrief(id, stepStr) {
   // ---- step 0: every item on the list gets an explicit answer ----
   if (step === 0) {
     const answered = list.filter(x => sec.recall[x.item.id]).length;
+    const before = S.sectors.filter(s => seq(s) < seq(sec));
+    const grads = withHistory(before).filter(x => x.h.status === 'retired' && createdSeq(x.item) < seq(sec) && !sec.recall[x.item.id]).sort(rank);
     const row = x => { const r = sec.recall[x.item.id] || ''; return `<li class="chk ${r}"><div class="t">${esc(x.item.title)}</div><div class="meta">${focus.has(x.item.id) ? '<span class="badge focus">Focus</span>' : ''}<span class="miss-n">${x.h.misses}✕</span>${x.h.streak ? `<span class="streak">${x.h.streak} clean</span>` : ''}${strip(x.h)}</div><div class="seg2" data-id="${x.item.id}"><button class="${r === 'MISS' ? 'on miss' : ''}" data-r="MISS">✕ Missed again</button><button class="${r === 'HIT' ? 'on hit' : ''}" data-r="HIT">✓ Didn't miss</button></div></li>`; };
     view.innerHTML = head() + h`
       <h1 class="m0">Did you miss these again?</h1>
       <p class="muted"><span id="cnt">${answered}</span> of ${list.length} answered. Tap again to clear. Unanswered stays blank and does not count either way.</p>
       ${groupByPhase(list).map(([ph, xs]) => `<h2>${PHASE_LABEL[ph]}</h2><ul class="list card">${xs.map(row).join('')}</ul>`).join('') || '<p class="empty">Nothing on the list before this flight.</p>'}
       ${list.length ? `<button class="btn block" id="restok">Mark all unanswered as "didn't miss"</button>` : ''}
+      ${grads.length ? `<details class="onlist mt" ${sec._openGrad ? 'open' : ''}><summary>Graduated (${grads.length}) — missed one of these again?</summary>
+        ${groupByPhase(grads).map(([ph, xs]) => `<div class="ph">${PHASE_LABEL[ph]}</div><ul class="list card">${xs.map(x => `<li class="chk"><div class="t is-note">${esc(x.item.title)}</div><div class="meta"><span class="badge retired">off the list</span><span class="miss-n">${x.h.misses}✕</span>${strip(x.h)}</div><div class="seg2 one" data-id="${x.item.id}"><button data-r="MISS">✕ Missed again — put it back</button></div></li>`).join('')}</ul>`).join('')}</details>` : ''}
       <div class="actions"><button class="btn primary big grow" id="next">Next: log the flight ›</button></div>`;
-    view.querySelectorAll('.seg2 button').forEach(b => b.onclick = () => {
+    const gd = view.querySelector('details.onlist'); if (gd) gd.ontoggle = e => { sec._openGrad = e.target.open; };
+    view.querySelectorAll('.seg2.one button').forEach(b => b.onclick = () => { setScore(b.parentElement.dataset.id, 'MISS'); const y = window.scrollY; vDebrief(id, '0'); window.scrollTo(0, y); toast('Back on the list'); });
+    view.querySelectorAll('.seg2:not(.one) button').forEach(b => b.onclick = () => {
       const iid = b.parentElement.dataset.id, r = b.dataset.r, cur = sec.recall[iid];
       setScore(iid, cur === r ? '' : r);
       const li = b.closest('li'); li.className = 'chk ' + (sec.recall[iid] || '');
@@ -552,7 +558,7 @@ function vDebrief(id, stepStr) {
         linked = null; const q = inp.value.trim().toLowerCase(); if (q.length < 3 || cat !== 'missed') { sug.innerHTML = ''; return; }
         const words = q.split(/\s+/).filter(w => w.length > 2);
         const hits = Object.values(S.items).map(i => ({ i, n: words.filter(w => i.title.toLowerCase().includes(w)).length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 2);
-        sug.innerHTML = hits.length ? `<div class="suggest">${hits.map(x => `<button type="button" data-id="${x.i.id}">↩ Already on the list: <b>${esc(x.i.title)}</b> — mark it missed</button>`).join('')}</div>` : '';
+        sug.innerHTML = hits.length ? `<div class="suggest">${hits.map(x => `<button type="button" data-id="${x.i.id}">↩ ${inList.has(x.i.id) ? 'Already on the list' : 'Graduated earlier'}: <b>${esc(x.i.title)}</b> — ${inList.has(x.i.id) ? 'mark it missed' : 'put it back as missed'}</button>`).join('')}</div>` : '';
         sug.querySelectorAll('button').forEach(b => b.onclick = () => { linked = b.dataset.id; sug.innerHTML = `<div class="linked">↩ Counts as <b>${esc(S.items[linked].title)}</b><button type="button" class="x">×</button></div>`; sug.querySelector('.x').onclick = () => { linked = null; sug.innerHTML = ''; }; });
       };
       f.onsubmit = e => {
